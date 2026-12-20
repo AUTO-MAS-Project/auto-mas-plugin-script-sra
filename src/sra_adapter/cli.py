@@ -27,6 +27,8 @@ logger = get_logger("SRA 命令行")
 
 # 一轮任务结束后的状态查询命令，与 ``run`` 用 '+' 串联在同一次 CLI 进程内执行
 STATUS_COMMAND = "task status --json"
+# SRA 桌面端程序名，与命令行程序、服务端装在同一个目录
+DESKTOP_PROGRAM = "SRA.exe"
 # 输出是管道时 SRA 不写颜色，这里只兜底用户自定义启动参数带来的转义码
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _LOG_LINE = re.compile(r"^\d{2}:\d{2}:\d{2} \| (\w+)\s*\| (.*)$")
@@ -119,6 +121,22 @@ def resolve_program(raw: str) -> Path:
     raise SRACliError(
         "未找到 SRA 命令行程序，请在托管设置的运行方式中填写可执行文件路径"
         "（sra-cli.exe 或 python.exe）"
+    )
+
+
+def desktop_program(raw: str) -> Path:
+    """按命令行程序定位同目录的 SRA 桌面端。
+
+    完整发行包的 ``SRA.exe``（图形界面）、``SRA-cli.exe`` 与
+    ``SRA-server.exe`` 装在同一个目录；方案与账号都在桌面端配置。
+    """
+    program = resolve_program(raw)
+    desktop = program.parent / DESKTOP_PROGRAM
+    if desktop.is_file():
+        return desktop
+    raise SRACliError(
+        f"未找到 SRA 桌面端（{desktop}），请确认 SRA.exe 与「运行方式」中的"
+        "命令行程序在同一目录"
     )
 
 

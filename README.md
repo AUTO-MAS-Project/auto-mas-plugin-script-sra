@@ -26,7 +26,7 @@ AUTO-MAS 的 StarRailAssistant（SRA）纯直控插件。参照 [issue #2425](ht
 
 | 能力 | 归属 |
 | --- | --- |
-| 游戏路径、启游、切号、云游戏 | SRA（在 SRA 客户端 / WebUI 中配置） |
+| 游戏路径、启游、切号、云游戏 | SRA（在 SRA 桌面端中配置） |
 | 日常、差分宇宙、货币战争等玩法 | SRA 方案（`%APPDATA%\SRA\configs\<方案名>.json`） |
 | 跨游戏定时调度、队列编排 | AUTO-MAS |
 | 调用方案、退出码/状态判定、超时停止 | 本插件 |
@@ -34,13 +34,15 @@ AUTO-MAS 的 StarRailAssistant（SRA）纯直控插件。参照 [issue #2425](ht
 
 ## 使用
 
-1. 在 SRA 客户端或 WebUI 中配置好账号与玩法，保存为一个方案。
+1. 在 SRA 桌面端或服务端 WebUI 中配置好账号与玩法，保存为一个方案。
 2. 插件中心启用 `sra_adapter`。
 3. 新建 `SRA` 托管，在「运行方式」中选择控制方式：
    - **命令行（默认）**：填写本机 SRA CLI 程序，如 `sra-cli.exe`；打包版可填 `python.exe`，并在「程序参数」中填写 `main.py`。
    - **服务端（第二种方式）**：填写 SRA Server 地址（默认 `http://127.0.0.1:5073`），需要时启用自动启动（复用上面的命令行程序拉起 `serve`）。
 4. 新建账号：只选择 **方案名**（下拉读取 `%APPDATA%\SRA\cache.json` 的 `ConfigNames`）。
 5. 建调度任务运行。
+
+账号页的「打开 SRA 配置界面」按钮按运行方式打开对应界面：命令行方式启动与命令行程序同目录的 `SRA.exe` 桌面端，服务端方式在服务就绪后用浏览器打开 WebUI。
 
 - 命令行方式在任务进程内执行 `run <方案名>+task status --json`，按 SRA 自己输出的最终状态判定完成/失败/停止；用户停止或超时会终止该命令行进程。
 - 服务端方式调用 `POST /api/task/run {"configName": "<方案名>"}`，轮询 `/api/task/status`；用户停止或超时会调用 `/api/task/stop`。
