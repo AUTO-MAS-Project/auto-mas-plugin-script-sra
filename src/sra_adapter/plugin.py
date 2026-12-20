@@ -14,14 +14,13 @@ from .server import shutdown_server
 class SRAAdapterPlugin(ScriptAdapterPlugin):
     """纯直控：按账号绑定的 SRA 方案名调用上游执行。"""
 
+    wants = ("obs.save_replay",)
     script_type_key = "SRA"
     decl = ScriptTypeDecl(
         script_type=SRAConfig,
         user_type=SRAUserConfig,
         expander_class=SRAExpander,
         supported_modes=(TaskMode.AUTO_PROXY,),
-        # SRA 自行启动与管理游戏，不需要 AUTO-MAS 绑定游戏/模拟器
-        supports_game_binding=False,
     )
 
     @plugin_route("/options/sra_configs")

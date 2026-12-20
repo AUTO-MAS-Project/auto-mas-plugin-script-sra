@@ -9,15 +9,18 @@ from typing import Any
 
 from auto_mas_core import (
     AutoProxyWorker,
+    DeviceHandle,
     LogRecord,
     TaskUserItem,
     UserEntry,
     UserExpander,
 )
+from auto_mas_core.host.models_schema import HistoryWrite
 
 from .cli import SRACliError, cached_config_names, display_unit, run_plan
 from .client import SRAClient, SRARequestError
 from .config import SRAConfig, SRAUserConfig
+from .history import save_history
 from .server import ensure_server_running
 
 POLL_INTERVAL = 2.0
@@ -185,9 +188,36 @@ class SRAWorker(AutoProxyWorker):
         )
         await self.user_info.set_state(status="已取消")
 
+    async def finish(self) -> None:
+        user = self.user_info
+        state = user.info.status
+        if self.cancelled or self.task_info.info.status == "cancelled":
+            state = "已取消"
+        logs = [entry.info for entry in user.logs.values()]
+        await save_history(
+            HistoryWrite(
+                time=logs[0].start_time if logs else datetime.now().astimezone(),
+                username=user.info.name,
+                script_name=self.script_info.info.name,
+                status={
+                    "完成": "success",
+                    "已取消": "cancelled",
+                    "跳过": "skipped",
+                }.get(state, "error"),
+                message=logs[-1].status if logs and state == "异常" else state,
+                logs="".join(line for entry in logs for line in entry.content),
+            )
+        )
+
 
 class SRAExpander(UserExpander[SRAConfig]):
     """SRA 专项的托管展开器。"""
 
-    def build_worker(self, user: TaskUserItem, config: UserEntry | None) -> SRAWorker:
-        return SRAWorker(expander=self, user=user, config=config)
+    def build_worker(
+        self,
+        user: TaskUserItem,
+        config: UserEntry | None,
+        *,
+        device: DeviceHandle | None,
+    ) -> SRAWorker:
+        return SRAWorker(expander=self, user=user, config=config, device=device)

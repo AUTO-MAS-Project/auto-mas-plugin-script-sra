@@ -80,28 +80,6 @@ class SRAAccountFields(ConfigGroup):
 class SRAUserConfig(UserEntry):
     """SRA 账号配置：一个 AUTO-MAS 账号对应一个 SRA 方案。"""
 
-    # 通知设置只在任务结束后用得到，放到账号编辑页最底部
-    ui_group_order = ("game", "info", "Account", "notify")
-
-    class AccountInfo(UserEntry.Info):
-        # 宿主管理字段：SRA 纯直控不使用配置来源、直控快照与 MAS 计划表
-        config_path: Annotated[str, ui(visibility=UiVisibility.HIDE)] = Field(
-            default="", description="配置文件来源路径"
-        )
-        mode: Annotated[
-            Literal["脚本", "用户", "直控"], select(), ui(visibility=UiVisibility.HIDE)
-        ] = Field(default="脚本", description="配置来源")
-        if_quick_config: Annotated[bool, ui(visibility=UiVisibility.HIDE)] = Field(
-            default=True, description="覆写常规配置"
-        )
-        proxy_status: Annotated[str, ui(visibility=UiVisibility.HIDE)] = Field(
-            default="", description="代理情况摘要"
-        )
-        last_result: Annotated[str, ui(visibility=UiVisibility.HIDE)] = Field(
-            default="", description="上次任务结果记录"
-        )
-
-    info: AccountInfo = Field(default_factory=AccountInfo, description="用户信息")
     Account: SRAAccountFields = Field(
         default_factory=SRAAccountFields, description="SRA 方案"
     )
@@ -116,9 +94,28 @@ class SRAUserConfig(UserEntry):
         """纯直控不使用 MAS 计划表，方案差异全部由 SRA 侧管理。"""
         return UiVisibility.HIDE
 
-    @ui_visibility("notify.if_send_six_star")
-    def _hide_six_star(self) -> UiVisibility:
-        """六星通知是宿主继承的公招喜报开关，SRA 侧没有对应事件，隐藏避免误导。"""
+    @ui_visibility("game.game_id")
+    def _hide_game_id(self) -> UiVisibility:
+        return UiVisibility.HIDE
+
+    @ui_visibility("info.config_path")
+    def _hide_config_path(self) -> UiVisibility:
+        return UiVisibility.HIDE
+
+    @ui_visibility("info.mode")
+    def _hide_mode(self) -> UiVisibility:
+        return UiVisibility.HIDE
+
+    @ui_visibility("info.if_quick_config")
+    def _hide_if_quick_config(self) -> UiVisibility:
+        return UiVisibility.HIDE
+
+    @ui_visibility("info.proxy_status")
+    def _hide_proxy_status(self) -> UiVisibility:
+        return UiVisibility.HIDE
+
+    @ui_visibility("info.last_result")
+    def _hide_last_result(self) -> UiVisibility:
         return UiVisibility.HIDE
 
 
@@ -132,3 +129,7 @@ class SRAConfig(ScriptEntry):
         SRAServerFields, ui(show_when={"Instance.RunMode": ["server"]})
     ] = Field(default_factory=SRAServerFields, description="SRA 服务端")
     users: ConfigCollection[SRAUserConfig] = collection(SRAUserConfig)
+
+    @ui_visibility("game.game_id")
+    def _hide_game_id(self) -> UiVisibility:
+        return UiVisibility.HIDE
