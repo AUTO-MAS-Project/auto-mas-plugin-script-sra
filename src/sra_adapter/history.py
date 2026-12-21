@@ -1,6 +1,7 @@
 """每次账号执行只归档一次最终结果。"""
 
 from auto_mas_core import History, Plugin
+from auto_mas_core.execution_session import is_worker
 from auto_mas_core.host.models_schema import HistoryAttachmentInput, HistoryWrite
 from auto_mas_core.host.utils import get_logger
 
@@ -27,8 +28,8 @@ async def attach_replay(record: HistoryWrite) -> None:
         logger.warning(f"失败回放不可用，继续保存历史：{error}")
 
 
-async def save_history(record: HistoryWrite) -> None:
-    if record.status == "error":
+async def save_history(record: HistoryWrite, *, replay: bool = False) -> None:
+    if replay and record.status == "error" and not is_worker():
         await attach_replay(record)
     try:
         await History.record(record)

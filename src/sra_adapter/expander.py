@@ -16,6 +16,8 @@ from auto_mas_core import (
     UserExpander,
 )
 from auto_mas_core.host.models_schema import HistoryWrite
+from auto_mas_core.host.utils import get_logger
+from auto_mas_core.notify import Notify, NotifyPayload
 
 from .cli import SRACliError, cached_config_names, display_unit, run_plan
 from .client import SRAClient, SRARequestError
@@ -27,6 +29,9 @@ POLL_INTERVAL = 2.0
 TERMINAL_STATES = {"completed", "failed", "stopped"}
 
 
+logger = get_logger("SRA 账号")
+
+
 class SRAWorker(AutoProxyWorker):
     """按账号运行 SRA 配置，并等待任务结束。"""
 
@@ -34,7 +39,7 @@ class SRAWorker(AutoProxyWorker):
         user = self.user_config
         if not isinstance(user, SRAUserConfig):
             raise ValueError("缺少已锁定的 SRA 账号配置")
-        plan_name = user.Account.PlanName.strip()
+        plan_name = user.account.plan_name.strip()
         if not plan_name:
             await self.expander.record_user_state(
                 self.user_info,
@@ -44,7 +49,7 @@ class SRAWorker(AutoProxyWorker):
             return
 
         config = self.expander.script_config
-        if config.Instance.RunMode == "server":
+        if config.instance.run_mode == "server":
             await self._run_server(config, plan_name)
         else:
             await self._run_cli(config, plan_name)
@@ -74,9 +79,9 @@ class SRAWorker(AutoProxyWorker):
 
         try:
             outcome = await run_plan(
-                config.Instance,
+                config.instance,
                 plan_name,
-                timeout_minutes=config.Instance.RunTimeout,
+                timeout_minutes=config.instance.run_timeout,
                 is_cancelled=lambda: self.task_info.info.status == "cancelled",
                 on_unit=on_unit,
             )
@@ -90,12 +95,14 @@ class SRAWorker(AutoProxyWorker):
 
     async def _run_server(self, config: SRAConfig, plan_name: str) -> None:
         """服务端方式：调用 SRA Server HTTP API 并轮询任务状态。"""
-        server = config.Server
-        client = SRAClient(server.Url, server.AccessToken, float(server.RequestTimeout))
+        server = config.server
+        client = SRAClient(
+            server.url, server.access_token, float(server.request_timeout)
+        )
 
         try:
             # 服务端未运行且托管启用了自动启动时，先拉起并等待就绪
-            await ensure_server_running(config.Instance, server)
+            await ensure_server_running(config.instance, server)
             before = await client.status()
         except SRARequestError as error:
             await self.expander.record_user_state(
@@ -111,7 +118,7 @@ class SRAWorker(AutoProxyWorker):
             )
             return
 
-        await self._follow(client, before, config.Instance.RunTimeout)
+        await self._follow(client, before, config.instance.run_timeout)
 
     async def _follow(
         self, client: SRAClient, before: dict[str, Any], timeout_minutes: int
@@ -206,8 +213,22 @@ class SRAWorker(AutoProxyWorker):
                 }.get(state, "error"),
                 message=logs[-1].status if logs and state == "异常" else state,
                 logs="".join(line for entry in logs for line in entry.content),
-            )
+            ),
+            replay=self.expander.script_config.run.failure_replay_enabled,
         )
+
+        if self.user_config is not None and state not in ("跳过", "已取消"):
+            try:
+                await Notify.push_statistics_report(
+                    payload=NotifyPayload(
+                        title=f"SRA · {user.info.name} · {state}",
+                        text=f"托管：{self.script_info.info.name}\n结果：{state}",
+                    ),
+                    user_config=self.user_config,
+                    task_info=self.task_info,
+                )
+            except Exception as error:
+                logger.warning(f"SRA 统计通知提交失败：{error}")
 
 
 class SRAExpander(UserExpander[SRAConfig]):

@@ -17,6 +17,7 @@ class SRAAdapterPlugin(ScriptAdapterPlugin):
     wants = ("obs.save_replay",)
     script_type_key = "SRA"
     decl = ScriptTypeDecl(
+        activity_game="starrail",
         script_type=SRAConfig,
         user_type=SRAUserConfig,
         expander_class=SRAExpander,

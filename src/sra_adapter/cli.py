@@ -103,7 +103,7 @@ def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str
     plan = plan_name.replace('"', "").strip()
     command = f'run "{plan}"+{STATUS_COMMAND}'
     return [
-        *split_arguments(instance.Arguments),
+        *split_arguments(instance.arguments),
         "--no-admin",
         "-c",
         command,
@@ -154,7 +154,7 @@ async def run_plan(
         SRACliError: 程序缺失、启动失败、超时或未拿到可读取的任务状态
         asyncio.CancelledError: 用户停止任务（已终止 CLI 进程）
     """
-    program = resolve_program(instance.ExePath.strip())
+    program = resolve_program(instance.exe_path.strip())
     arguments = build_run_arguments(instance, plan_name)
     manager = ProcessManager()
     state = _RunState()

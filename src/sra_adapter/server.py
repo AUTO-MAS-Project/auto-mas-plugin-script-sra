@@ -18,7 +18,7 @@ _managers: dict[str, ProcessManager] = {}
 
 
 async def _probe(config: SRAServerFields) -> bool:
-    client = SRAClient(config.Url, config.AccessToken, float(config.RequestTimeout))
+    client = SRAClient(config.url, config.access_token, float(config.request_timeout))
     try:
         await client.status()
         return True
@@ -33,14 +33,14 @@ async def _probe(config: SRAServerFields) -> bool:
 
 async def _wait_ready(config: SRAServerFields) -> None:
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + config.StartTimeout
+    deadline = loop.time() + config.start_timeout
     while loop.time() < deadline:
         if await _probe(config):
-            logger.info(f"SRA Server 已就绪：{config.Url}")
+            logger.info(f"SRA Server 已就绪：{config.url}")
             return
         await asyncio.sleep(1)
     raise SRARequestError(
-        f"SRA Server 启动后 {config.StartTimeout} 秒内未就绪（{config.Url}），"
+        f"SRA Server 启动后 {config.start_timeout} 秒内未就绪（{config.url}），"
         "请检查命令行程序路径与启动参数"
     )
 
@@ -52,19 +52,19 @@ async def ensure_server_running(
     if await _probe(config):
         return
 
-    if not config.AutoStart:
+    if not config.auto_start:
         raise SRARequestError(
-            f"无法连接 SRA Server（{config.Url}），且托管设置未启用自动启动"
+            f"无法连接 SRA Server（{config.url}），且托管设置未启用自动启动"
         )
 
-    exe_path = instance.ExePath.strip()
+    exe_path = instance.exe_path.strip()
     if not exe_path:
         raise SRARequestError(
-            f"无法连接 SRA Server（{config.Url}）。请先运行 sra serve，"
+            f"无法连接 SRA Server（{config.url}）。请先运行 sra serve，"
             "或在运行方式中填写 SRA 命令行程序路径以启用自动启动"
         )
 
-    key = config.Url.strip().rstrip("/").lower()
+    key = config.url.strip().rstrip("/").lower()
     async with _start_lock:
         # 等锁期间可能已被其它账号启动
         if await _probe(config):
@@ -77,8 +77,8 @@ async def ensure_server_running(
             except SRACliError as error:
                 raise SRARequestError(str(error)) from error
             arguments = [
-                *split_arguments(instance.Arguments),
-                *split_arguments(config.StartArguments),
+                *split_arguments(instance.arguments),
+                *split_arguments(config.start_arguments),
             ]
             logger.info(f"启动 SRA Server：{exe} {' '.join(arguments)}")
             manager = ProcessManager()

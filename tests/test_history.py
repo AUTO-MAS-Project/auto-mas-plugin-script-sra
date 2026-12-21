@@ -38,7 +38,7 @@ async def test_history_includes_only_available_failure_replay(
         message="result",
         logs="logs",
     )
-    await history.save_history(record)
+    await history.save_history(record, replay=True)
     save.assert_awaited_once_with(record)
     if outcome in ("copy", "move"):
         [video] = record.attachments
@@ -72,6 +72,9 @@ async def test_sra_worker_keeps_device_and_archives_last_result(monkeypatch):
     from sra_adapter.expander import SRAExpander
 
     expander = object.__new__(SRAExpander)
+    from sra_adapter.config import SRAConfig
+
+    expander.script_config = SRAConfig.build()
     expander.task_info = SimpleNamespace(info=SimpleNamespace(status="running"))
     expander.script_info = SimpleNamespace(info=SimpleNamespace(name="SRA"))
     expander.context = SimpleNamespace(with_params=lambda params: params)
@@ -95,3 +98,24 @@ async def test_sra_worker_keeps_device_and_archives_last_result(monkeypatch):
         "失败",
         "test",
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("worker,enabled", [(False, False), (True, True)])
+async def test_replay_requires_desktop_and_opt_in(monkeypatch, worker, enabled):
+    replay = AsyncMock()
+    monkeypatch.setattr(history.Plugin.services, "get", lambda key: replay)
+    monkeypatch.setattr(history, "is_worker", lambda: worker)
+    save = AsyncMock()
+    monkeypatch.setattr(history.History, "record", save)
+    record = HistoryWrite(
+        time=datetime.now().astimezone(),
+        username="test",
+        script_name="test",
+        status="error",
+        message="error",
+        logs="",
+    )
+    await history.save_history(record, replay=enabled)
+    save.assert_awaited_once_with(record)
+    replay.assert_not_awaited()

@@ -13,11 +13,16 @@ from typing import Annotated, Literal
 from auto_mas_core import (
     ConfigCollection,
     ConfigGroup,
+    PluginError,
     ScriptEntry,
+    Trigger,
     UiVisibility,
     UserEntry,
     collection,
+    encrypted,
     select,
+    trigger,
+    trigger_field,
     ui,
     ui_visibility,
 )
@@ -27,19 +32,19 @@ from pydantic import Field
 class SRAInstanceFields(ConfigGroup):
     """SRA 实例运行方式：命令行优先，服务端作为第二种方式。"""
 
-    RunMode: Literal["cli", "server"] = Field(
+    run_mode: Literal["cli", "server"] = Field(
         default="cli",
         description="cli：直接运行本机 SRA 命令行；server：连接 SRA Server HTTP API",
     )
-    ExePath: str = Field(
+    exe_path: str = Field(
         default="",
         description="SRA 命令行程序路径，如 sra-cli.exe 或 python.exe；服务端方式用于自动拉起",
     )
-    Arguments: str = Field(
+    arguments: str = Field(
         default="",
         description="SRA 程序的前置参数；命令行程序为 python.exe 时填写 main.py",
     )
-    RunTimeout: int = Field(
+    run_timeout: int = Field(
         default=180,
         ge=0,
         le=1440,
@@ -50,21 +55,21 @@ class SRAInstanceFields(ConfigGroup):
 class SRAServerFields(ConfigGroup):
     """SRA Server 连接设置（服务端方式）。"""
 
-    Url: str = Field(default="http://127.0.0.1:5073", description="SRA Server 服务地址")
-    AccessToken: Annotated[str, ui(secret=True)] = Field(
+    url: str = Field(default="http://127.0.0.1:5073", description="SRA Server 服务地址")
+    access_token: Annotated[str, encrypted(), ui(secret=True)] = Field(
         default="", description="访问令牌；SRA 未启用鉴权时留空"
     )
-    RequestTimeout: int = Field(
+    request_timeout: int = Field(
         default=30, ge=5, le=300, description="单次 HTTP 请求超时（秒）"
     )
-    AutoStart: bool = Field(
+    auto_start: bool = Field(
         default=True, description="服务端未运行时自动启动（需填写命令行程序路径）"
     )
-    StartArguments: str = Field(
+    start_arguments: str = Field(
         default="serve --no-admin",
         description="服务端启动参数；自定义端口时在此补充 --port，如 serve --port 5080",
     )
-    StartTimeout: int = Field(
+    start_timeout: int = Field(
         default=90, ge=5, le=600, description="等待服务端就绪的超时（秒）"
     )
 
@@ -72,7 +77,8 @@ class SRAServerFields(ConfigGroup):
 class SRAAccountFields(ConfigGroup):
     """账号只绑定上游方案，不再填写账密或玩法细项。"""
 
-    PlanName: Annotated[str, select(option_source="sra_configs")] = Field(
+    open_config_ui: Trigger = trigger(timeout=630, description="打开 SRA 配置界面")
+    plan_name: Annotated[str, select(option_source="sra_configs")] = Field(
         default="", description="SRA 方案名；请先在上游客户端或 WebUI 中配置并保存"
     )
 
@@ -80,9 +86,49 @@ class SRAAccountFields(ConfigGroup):
 class SRAUserConfig(UserEntry):
     """SRA 账号配置：一个 AUTO-MAS 账号对应一个 SRA 方案。"""
 
-    Account: SRAAccountFields = Field(
+    class InfoFields(UserEntry.Info):
+        notes: str = Field(default="无", description="备注")
+        remained_day: int = Field(
+            default=-1, ge=-1, le=9999, description="剩余天数，-1 表示不限制"
+        )
+
+    class NotifyFields(UserEntry.Notify):
+        if_send_statistic: bool = Field(default=False, description="是否发送统计信息")
+
+    info: InfoFields = Field(default_factory=InfoFields)
+    notify: NotifyFields = Field(default_factory=NotifyFields)
+    account: SRAAccountFields = Field(
         default_factory=SRAAccountFields, description="SRA 方案"
     )
+
+    @trigger_field("account.open_config_ui")
+    async def open_config_ui(self) -> None:
+        import asyncio
+        import os
+        import webbrowser
+        from urllib.parse import urlsplit
+
+        from .cli import desktop_program
+        from .server import ensure_server_running
+
+        script = self.parent.parent if self.parent is not None else None
+        if not isinstance(script, SRAConfig):
+            raise PluginError("未找到所属 SRA 托管")
+        if script.instance.run_mode == "cli":
+            program = await asyncio.to_thread(desktop_program, script.instance.exe_path)
+            await asyncio.to_thread(os.startfile, str(program))
+            return
+        url = script.server.url.strip()
+        parsed = urlsplit(url)
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or parsed.username is not None
+        ):
+            raise PluginError("请填写有效的 SRA 服务地址")
+        await ensure_server_running(script.instance, script.server)
+        if not await asyncio.to_thread(webbrowser.open, url):
+            raise PluginError("无法打开 SRA WebUI")
 
     @ui_visibility("info.tags")
     def _hide_tags(self) -> UiVisibility:
@@ -122,11 +168,17 @@ class SRAUserConfig(UserEntry):
 class SRAConfig(ScriptEntry):
     """SRA 托管配置。"""
 
-    Instance: SRAInstanceFields = Field(
+    class RunFields(ConfigGroup):
+        failure_replay_enabled: bool = Field(
+            default=False, description="失败时保存 OBS 回放"
+        )
+
+    run: RunFields = Field(default_factory=RunFields, description="运行设置")
+    instance: SRAInstanceFields = Field(
         default_factory=SRAInstanceFields, description="SRA 实例"
     )
-    Server: Annotated[
-        SRAServerFields, ui(show_when={"Instance.RunMode": ["server"]})
+    server: Annotated[
+        SRAServerFields, ui(show_when={"instance.run_mode": ["server"]})
     ] = Field(default_factory=SRAServerFields, description="SRA 服务端")
     users: ConfigCollection[SRAUserConfig] = collection(SRAUserConfig)
 
