@@ -15,15 +15,25 @@ from auto_mas_core import (
     UserEntry,
     UserExpander,
 )
+from auto_mas_core.execution_session import is_worker
 from auto_mas_core.host.models_schema import HistoryWrite
 from auto_mas_core.host.utils import get_logger
 from auto_mas_core.notify import Notify, NotifyPayload
 
-from .cli import SRACliError, cached_config_names, display_unit, run_plan
+from .cli import (
+    SessionCommand,
+    SRACliError,
+    cached_config_names,
+    check_session_cli_version,
+    display_unit,
+    run_plan,
+    session_command,
+)
 from .client import SRAClient, SRARequestError
 from .config import SRAConfig, SRAUserConfig
 from .history import save_history
 from .server import ensure_server_running
+from .session import cli_prefix_supported, session_plan
 
 POLL_INTERVAL = 2.0
 TERMINAL_STATES = {"completed", "failed", "stopped"}
@@ -49,12 +59,35 @@ class SRAWorker(AutoProxyWorker):
             return
 
         config = self.expander.script_config
-        if config.instance.run_mode == "server":
+        if is_worker():
+            # 声明可能先于配置变更，实际进程不得去探测或控制共享 HTTP 服务。
+            try:
+                if config.instance.run_mode != "cli" or not cli_prefix_supported(
+                    config
+                ):
+                    raise SRACliError(
+                        "非主会话仅支持 SRA 本地命令行，不能使用 HTTP 服务或自定义命令"
+                    )
+                with session_plan(plan_name):
+                    command = session_command(config.instance)
+                    await check_session_cli_version(command)
+                    await self._run_cli(config, plan_name, command=command)
+            except SRACliError as error:
+                await self.expander.record_user_state(
+                    self.user_info, status="异常", reason=str(error)
+                )
+        elif config.instance.run_mode == "server":
             await self._run_server(config, plan_name)
         else:
             await self._run_cli(config, plan_name)
 
-    async def _run_cli(self, config: SRAConfig, plan_name: str) -> None:
+    async def _run_cli(
+        self,
+        config: SRAConfig,
+        plan_name: str,
+        *,
+        command: SessionCommand | None = None,
+    ) -> None:
         """命令行方式：本机 CLI 跑完一轮，再按 ``task status`` 判定结果。"""
         names = cached_config_names()
         if names and plan_name not in names:
@@ -84,6 +117,7 @@ class SRAWorker(AutoProxyWorker):
                 timeout_minutes=config.instance.run_timeout,
                 is_cancelled=lambda: self.task_info.info.status == "cancelled",
                 on_unit=on_unit,
+                command=command,
             )
         except SRACliError as error:
             await self.expander.record_user_state(

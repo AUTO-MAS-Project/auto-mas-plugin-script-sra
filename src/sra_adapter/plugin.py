@@ -9,6 +9,7 @@ from .cli import cached_config_names
 from .config import SRAConfig, SRAUserConfig
 from .expander import SRAExpander
 from .server import shutdown_server
+from .session import session_reason
 
 
 class SRAAdapterPlugin(ScriptAdapterPlugin):
@@ -22,6 +23,7 @@ class SRAAdapterPlugin(ScriptAdapterPlugin):
         user_type=SRAUserConfig,
         expander_class=SRAExpander,
         supported_modes=(TaskMode.AUTO_PROXY,),
+        execution_session_check=session_reason,
     )
 
     @plugin_route("/options/sra_configs")

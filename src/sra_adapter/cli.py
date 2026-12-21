@@ -85,7 +85,7 @@ def cached_config_names() -> list[str]:
     """读取 SRA 缓存中的 ConfigNames；缓存缺失或损坏时返回空列表。"""
     cache = app_data_directory() / "cache.json"
     try:
-        data = json.loads(cache.read_text(encoding="utf-8"))
+        data = json.loads(cache.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return []
     names = data.get("ConfigNames") if isinstance(data, dict) else None
@@ -140,6 +140,69 @@ def desktop_program(raw: str) -> Path:
     )
 
 
+@dataclass(frozen=True)
+class SessionCommand:
+    program: Path
+    main_py: Path
+
+    @property
+    def cwd(self) -> Path:
+        return self.main_py.parent
+
+    def options(self) -> dict[str, Any]:
+        # 官方 launcher 同样禁用用户 site；不能把宿主 PYTHONPATH 注入 SRA。
+        env = os.environ.copy()
+        env.pop("PYTHONPATH", None)
+        env["PYTHONNOUSERSITE"] = "1"
+        return {"cwd": self.cwd, "env": env}
+
+
+def session_command(instance: SRAInstanceFields) -> SessionCommand:
+    # 官方 SRA-cli.exe 是等待内嵌 Python 的中转器。直接持有加载 main.py 的进程，
+    # 取消/超时才能终止真实任务，而不只杀掉中转器。两处探测使用相同的入口。
+    launcher = resolve_program(instance.exe_path.strip())
+    root = launcher.parent
+    interpreter, main = root / "python" / "python.exe", root / "main.py"
+    if (
+        launcher.name.lower() != "sra-cli.exe"
+        or not interpreter.is_file()
+        or not main.is_file()
+    ):
+        raise SRACliError(
+            "非主会话需要完整原版 SRA 安装目录（SRA-cli.exe、python/python.exe 和 main.py）"
+        )
+    return SessionCommand(interpreter, main)
+
+
+async def check_session_cli_version(command: SessionCommand) -> None:
+    """只为非主会话确认已核过的 SRA 命令行版本；不发任务、不启动服务。"""
+    manager = ProcessManager()
+    try:
+        await manager.open_process(
+            command.program,
+            str(command.main_py),
+            "--no-admin",
+            "--version",
+            **command.options(),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        process = manager.launched_process
+        if process is None:
+            raise SRACliError("无法确认目标会话的 SRA 命令行版本")
+        output, _ = await asyncio.wait_for(process.communicate(), 15)
+        if process.returncode != 0 or output.strip() != b"2.28.1":
+            raise SRACliError("非主会话暂仅支持已核验的原版 SRA 2.28.1")
+    except (TimeoutError, OSError, RuntimeError) as error:
+        if isinstance(error, SRACliError):
+            raise
+        raise SRACliError("无法确认目标会话的 SRA 命令行版本") from None
+    finally:
+        if await manager.is_running():
+            await manager.kill()
+        await manager.clear()
+
+
 async def run_plan(
     instance: SRAInstanceFields,
     plan_name: str,
@@ -147,6 +210,7 @@ async def run_plan(
     timeout_minutes: int,
     is_cancelled: Callable[[], bool],
     on_unit: Callable[[str], Awaitable[None]],
+    command: SessionCommand | None = None,
 ) -> SRACliOutcome:
     """运行一轮方案并等待 CLI 进程结束。
 
@@ -154,8 +218,10 @@ async def run_plan(
         SRACliError: 程序缺失、启动失败、超时或未拿到可读取的任务状态
         asyncio.CancelledError: 用户停止任务（已终止 CLI 进程）
     """
-    program = resolve_program(instance.exe_path.strip())
+    program = command.program if command else resolve_program(instance.exe_path.strip())
     arguments = build_run_arguments(instance, plan_name)
+    if command:
+        arguments.insert(0, str(command.main_py))
     manager = ProcessManager()
     state = _RunState()
 
@@ -164,7 +230,7 @@ async def run_plan(
         await manager.open_process(
             program,
             *arguments,
-            cwd=program.parent,
+            **(command.options() if command else {"cwd": program.parent}),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -195,9 +261,14 @@ async def run_plan(
                             f"SRA 任务超过 {timeout_minutes} 分钟未结束，已终止命令行进程"
                         )
                     await asyncio.sleep(POLL_INTERVAL)
-                return await _outcome(state, getattr(process, "returncode", None))
             finally:
                 await _finish_readers(streams)
+        return await _outcome(state, getattr(process, "returncode", None))
+    except asyncio.CancelledError:
+        # 外部 task.cancel() 没有设置轮询标志时仍须停止本轮 CLI，之后才能释放配置读锁。
+        if await manager.is_running():
+            await manager.kill()
+        raise
     finally:
         await manager.clear()
 
