@@ -43,5 +43,12 @@
   "plugins.sra_adapter.script.config.info.label": "基本情報",
   "plugins.sra_adapter.script.config.info.name.label": "スクリプト名",
   "plugins.sra_adapter.user.config.info.name.label": "ユーザー名",
-  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "失敗時に OBS リプレイを保存"
+  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "失敗時に OBS リプレイを保存",
+  "plugins.sra_adapter.config.run.label": "実行設定",
+  "plugins.sra_adapter.config.server.request_timeout.tip": "HTTP リクエストごとのタイムアウトを秒単位で指定します。",
+  "plugins.sra_adapter.config.server.start_timeout.tip": "起動後、サーバーの準備が整うまで待機する時間を秒単位で指定します。",
+  "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "タスクが失敗した場合に OBS のリプレイを保存します。",
+  "plugins.sra_adapter.user.config.info.notes.tip": "このアカウントのメモです。",
+  "plugins.sra_adapter.user.config.info.remained_day.tip": "残り日数です。-1 は無制限です。",
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "通知に実行統計を含めます。"
 }

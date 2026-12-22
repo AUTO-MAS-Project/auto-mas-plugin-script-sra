@@ -43,5 +43,12 @@
   "plugins.sra_adapter.script.config.info.label": "基础信息",
   "plugins.sra_adapter.script.config.info.name.label": "脚本名称",
   "plugins.sra_adapter.user.config.info.name.label": "用户名",
-  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "失败时保存 OBS 回放"
+  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "失败时保存 OBS 回放",
+  "plugins.sra_adapter.config.run.label": "运行设置",
+  "plugins.sra_adapter.config.server.request_timeout.tip": "等待单次 HTTP 请求的时限，单位为秒。",
+  "plugins.sra_adapter.config.server.start_timeout.tip": "启动后等待服务端就绪的时限，单位为秒。",
+  "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "任务失败时保存 OBS 回放。",
+  "plugins.sra_adapter.user.config.info.notes.tip": "此账号的备注。",
+  "plugins.sra_adapter.user.config.info.remained_day.tip": "剩余天数；-1 表示不限制。",
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "在通知中发送运行统计。"
 }
