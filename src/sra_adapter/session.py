@@ -13,16 +13,24 @@ from auto_mas_core.adapters.script import (
     ExecutionSessionCheckContext,
     ExecutionSessionCheckReason,
 )
+from auto_mas_core.utils import get_logger
 
-from .cli import SRACliError, cached_config_names
+from .cli import SRACliError, cached_config_names, split_arguments
 from .config import SRAConfig
+
+logger = get_logger("SRA 会话")
 
 
 def cli_prefix_supported(config: SRAConfig) -> bool:
-    """使用官方完整包，非主会话不转发自定义启动命令。"""
+    """支持官方 SRA-cli.exe（无附加参数）或直接配置的 python.exe + main.py。"""
+    exe_name = PureWindowsPath(config.instance.exe_path.strip()).name.lower()
+    args = split_arguments(config.instance.arguments)
+    if exe_name == "sra-cli.exe" and not args:
+        return True
     return (
-        PureWindowsPath(config.instance.exe_path.strip()).name.lower() == "sra-cli.exe"
-        and not config.instance.arguments.strip()
+        exe_name in {"python.exe", "python3.exe", "python"}
+        and len(args) == 1
+        and PureWindowsPath(args[0]).name.lower() == "main.py"
     )
 
 
@@ -88,7 +96,7 @@ def _locked_json(path: Path):
 
 @contextmanager
 def session_plan(plan_name: str):
-    """仅对原版 SRA 2.28.1 的本地游戏模式作防误操作检查，不把配置传回宿主。"""
+    """对目标用户的本地游戏模式作防误操作检查（云游戏/启动游戏/完成后操作），不把配置传回宿主。"""
     validate_plan_name(plan_name)
     profile = Path(os.environ.get("APPDATA", ""))
     if not profile.is_absolute() or plan_name not in cached_config_names():
@@ -102,30 +110,46 @@ def session_plan(plan_name: str):
             _locked_json(root / "configs" / (plan_name + ".json"))
         )
 
-        # 只接受已经由 SRA 保存的标准 JSON；不用缺失、别名或字符串推断 False。
-        def is_off(group: object, key: str, alternate: str) -> bool:
-            return (
-                isinstance(group, dict)
-                and group.get(key) is False
-                and (alternate == key or alternate not in group)
+        version = plan.get("version", plan.get("Version"))
+        if version != 4:
+            logger.warning(
+                f"当前 SRA 方案版本（{version!r}）不是已核验的 v4，"
+                "已跳过版本阻断并继续校验关键安全开关"
             )
 
+        def is_off(group: object, *keys: str) -> bool:
+            if not isinstance(group, dict):
+                return False
+            matched = [key for key in keys if key in group]
+            if not matched:
+                return False
+            return all(group[key] is False for key in matched)
+
+        def groups_off(
+            data: dict, names: tuple[str, ...], keys: tuple[str, ...]
+        ) -> bool:
+            present = [data[name] for name in names if name in data]
+            if not present:
+                return False
+            return all(is_off(group, *keys) for group in present)
+
         if (
-            plan.get("version") != 4
-            or "Version" in plan
-            or any(key in plan for key in ("StartGame", "MissionAccomplished"))
-            or "General" in settings
-            or not is_off(
-                settings.get("general"), "cloudGame.enabled", "isCloudGameEnabled"
+            not groups_off(
+                settings,
+                ("general", "General"),
+                ("cloudGame.enabled", "isCloudGameEnabled"),
             )
-            or not is_off(
-                settings.get("general"), "isRetryOnTaskFailure", "isRetryOnTaskFailure"
+            or not groups_off(
+                plan, ("startGame", "StartGame"), ("enabled", "isEnabled")
             )
-            or not is_off(plan.get("startGame"), "enabled", "isEnabled")
-            or not is_off(plan.get("missionAccomplished"), "enabled", "isEnabled")
+            or not groups_off(
+                plan,
+                ("missionAccomplished", "MissionAccomplished"),
+                ("enabled", "isEnabled"),
+            )
         ):
             raise SRACliError(
-                "非主会话仅支持本地已打开的游戏；请使用 SRA v4 方案，"
-                "关闭云游戏、失败重试、启动游戏任务和完成后操作，保存后重试"
+                "非主会话仅支持本地已打开的游戏；请关闭云游戏、"
+                "启动游戏任务和完成后操作，保存后重试"
             )
         yield

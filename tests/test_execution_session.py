@@ -41,7 +41,8 @@ async def test_registered_host_contract(target, mode):
     "program,args,allowed",
     [
         ("sra-cli.exe", "", True),
-        ("python.exe", "main.py", False),
+        ("python.exe", "main.py", True),
+        ("python.exe", '"C:\\SRA\\main.py"', True),
         ("python.exe", "-m SRACore", False),
         ("", "", False),
         ("sra-cli.exe", "serve --port 5080", False),
@@ -118,21 +119,24 @@ def fake_profile(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "case",
+    "case,expected_ok",
     [
-        "ok",
-        "retry",
-        "cloud",
-        "start",
-        "end",
-        "version",
-        "missing",
-        "alias",
-        "wrong-type",
-        "uncached",
+        ("ok", True),
+        ("retry", True),
+        ("cloud", False),
+        ("start", False),
+        ("end", False),
+        ("version", True),
+        ("missing", False),
+        ("alias", False),
+        ("alias-off", True),
+        ("wrong-type", False),
+        ("uncached", False),
     ],
 )
-async def test_cli_checks_target_profile_before_running(monkeypatch, tmp_path, case):
+async def test_cli_checks_target_profile_before_running(
+    monkeypatch, tmp_path, case, expected_ok
+):
     root, settings, plan, active = fake_profile(monkeypatch, tmp_path)
     if case == "retry":
         settings["general"]["isRetryOnTaskFailure"] = True
@@ -148,6 +152,9 @@ async def test_cli_checks_target_profile_before_running(monkeypatch, tmp_path, c
         del plan["startGame"]
     if case == "alias":
         plan["StartGame"] = {"isEnabled": True}
+    if case == "alias-off":
+        plan.pop("startGame")
+        plan["StartGame"] = {"isEnabled": False}
     if case == "wrong-type":
         plan["startGame"]["enabled"] = "false"
     if case == "uncached":
@@ -170,7 +177,7 @@ async def test_cli_checks_target_profile_before_running(monkeypatch, tmp_path, c
     run = AsyncMock(side_effect=invoke)
     monkeypatch.setattr(expander, "run_plan", run)
     await w.main_logic()
-    if case == "ok":
+    if expected_ok:
         w.user_info.set_state.assert_awaited_once_with(status="完成")
         run.assert_awaited_once()
         check.assert_awaited_once()
@@ -214,11 +221,11 @@ def test_windows_lock_allows_upstream_read_but_refuses_changes(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "output,exit_code,allowed",
-    [(b"2.28.1\r\n", 0, True), (b"2.29", 0, False), (b"2.28.1", 1, False)],
+    "output,exit_code",
+    [(b"2.28.1\r\n", 0), (b"2.29", 0), (b"2.28.1", 1)],
 )
-async def test_version_probe_only_invokes_version(
-    monkeypatch, tmp_path, output, exit_code, allowed
+async def test_version_probe_warns_without_blocking(
+    monkeypatch, tmp_path, output, exit_code
 ):
     executable = tmp_path / "sra-cli.exe"
     executable.touch()
@@ -233,11 +240,7 @@ async def test_version_probe_only_invokes_version(
     )
     monkeypatch.setattr(cli, "ProcessManager", lambda: manager)
     command = cli.SessionCommand(executable, tmp_path / "main.py")
-    if allowed:
-        await cli.check_session_cli_version(command)
-    else:
-        with pytest.raises(cli.SRACliError):
-            await cli.check_session_cli_version(command)
+    await cli.check_session_cli_version(command)
     assert manager.open_process.call_args.args == (
         executable,
         str(command.main_py),
@@ -335,7 +338,7 @@ async def test_real_process_manager_runs_direct_cli_in_its_environment(
     ]
 
 
-def test_resolve_real_cli_from_official_package_or_fail(tmp_path):
+def test_resolve_real_cli_from_official_package_or_direct_python(tmp_path):
     launcher = tmp_path / "SRA-cli.exe"
     launcher.touch()
     cfg = config()
@@ -349,3 +352,13 @@ def test_resolve_real_cli_from_official_package_or_fail(tmp_path):
     main.touch()
     cmd = cli.session_command(cfg.instance)
     assert (cmd.program, cmd.main_py, cmd.cwd) == (bundled_python, main, tmp_path)
+
+    direct_cfg = config()
+    direct_cfg.instance.exe_path = str(bundled_python)
+    direct_cfg.instance.arguments = str(main)
+    direct_cmd = cli.session_command(direct_cfg.instance)
+    assert (direct_cmd.program, direct_cmd.main_py, direct_cmd.cwd) == (
+        bundled_python,
+        main.resolve(),
+        tmp_path,
+    )

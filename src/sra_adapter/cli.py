@@ -94,7 +94,9 @@ def cached_config_names() -> list[str]:
     return [name for name in names if isinstance(name, str) and name.strip()]
 
 
-def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str]:
+def build_run_arguments(
+    instance: SRAInstanceFields, plan_name: str, *, include_prefix: bool = True
+) -> list[str]:
     """拼出一次 ``run + task status --json`` 的 CLI 参数。
 
     ``--no-admin`` 让 SRA 不自我提权重启：否则子进程会立刻退出，后续输出与
@@ -102,8 +104,9 @@ def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str
     """
     plan = plan_name.replace('"', "").strip()
     command = f'run "{plan}"+{STATUS_COMMAND}'
+    prefix = split_arguments(instance.arguments) if include_prefix else []
     return [
-        *split_arguments(instance.arguments),
+        *prefix,
         "--no-admin",
         "-c",
         command,
@@ -159,23 +162,39 @@ class SessionCommand:
 
 def session_command(instance: SRAInstanceFields) -> SessionCommand:
     # 官方 SRA-cli.exe 是等待内嵌 Python 的中转器。直接持有加载 main.py 的进程，
-    # 取消/超时才能终止真实任务，而不只杀掉中转器。两处探测使用相同的入口。
+    # 取消/超时才能终止真实任务，而不只杀掉中转器。也支持直接配置 python.exe + main.py。
     launcher = resolve_program(instance.exe_path.strip())
-    root = launcher.parent
-    interpreter, main = root / "python" / "python.exe", root / "main.py"
-    if (
-        launcher.name.lower() != "sra-cli.exe"
-        or not interpreter.is_file()
-        or not main.is_file()
-    ):
+    args = split_arguments(instance.arguments)
+    name = launcher.name.lower()
+    if name == "sra-cli.exe" and not args:
+        root = launcher.parent
+        interpreter, main = root / "python" / "python.exe", root / "main.py"
+        if interpreter.is_file() and main.is_file():
+            return SessionCommand(interpreter, main)
         raise SRACliError(
             "非主会话需要完整原版 SRA 安装目录（SRA-cli.exe、python/python.exe 和 main.py）"
         )
-    return SessionCommand(interpreter, main)
+    if (
+        name in {"python.exe", "python3.exe", "python"}
+        and len(args) == 1
+        and Path(args[0]).name.lower() == "main.py"
+    ):
+        raw_main = Path(args[0])
+        main = raw_main if raw_main.is_absolute() else launcher.parent / raw_main
+        if main.is_file():
+            return SessionCommand(launcher, main.resolve())
+        raise SRACliError(f"未找到 SRA 入口脚本：{main}")
+    raise SRACliError(
+        "非主会话支持完整原版 SRA 目录（SRA-cli.exe，无附加参数）"
+        "或直接配置 python.exe + main.py"
+    )
+
+
+VERIFIED_CLI_VERSION = "2.28.1"
 
 
 async def check_session_cli_version(command: SessionCommand) -> None:
-    """只为非主会话确认已核过的 SRA 命令行版本；不发任务、不启动服务。"""
+    """探测非主会话的 SRA 命令行版本；版本差异或探测失败仅记录警告，不阻断启动。"""
     manager = ProcessManager()
     try:
         await manager.open_process(
@@ -189,14 +208,23 @@ async def check_session_cli_version(command: SessionCommand) -> None:
         )
         process = manager.launched_process
         if process is None:
-            raise SRACliError("无法确认目标会话的 SRA 命令行版本")
+            logger.warning("无法确认目标会话的 SRA 命令行版本，继续运行")
+            return
         output, _ = await asyncio.wait_for(process.communicate(), 15)
-        if process.returncode != 0 or output.strip() != b"2.28.1":
-            raise SRACliError("非主会话暂仅支持已核验的原版 SRA 2.28.1")
+        detected = output.decode("utf-8", "replace").strip()
+        if process.returncode != 0:
+            logger.warning(
+                f"SRA 版本探测返回非零退出码（{process.returncode}），"
+                f"已跳过版本阻断并继续运行（已核验基线：{VERIFIED_CLI_VERSION}）"
+            )
+            return
+        if detected != VERIFIED_CLI_VERSION:
+            logger.warning(
+                f"当前 SRA 版本（{detected or '未知'}）未经非主桌面验证，"
+                f"已跳过版本阻断并继续运行（已核验基线：{VERIFIED_CLI_VERSION}）"
+            )
     except (TimeoutError, OSError, RuntimeError) as error:
-        if isinstance(error, SRACliError):
-            raise
-        raise SRACliError("无法确认目标会话的 SRA 命令行版本") from None
+        logger.warning(f"无法确认目标会话的 SRA 命令行版本（{error}），继续运行")
     finally:
         if await manager.is_running():
             await manager.kill()
@@ -219,7 +247,7 @@ async def run_plan(
         asyncio.CancelledError: 用户停止任务（已终止 CLI 进程）
     """
     program = command.program if command else resolve_program(instance.exe_path.strip())
-    arguments = build_run_arguments(instance, plan_name)
+    arguments = build_run_arguments(instance, plan_name, include_prefix=command is None)
     if command:
         arguments.insert(0, str(command.main_py))
     manager = ProcessManager()
