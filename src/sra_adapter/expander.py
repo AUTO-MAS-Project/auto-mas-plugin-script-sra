@@ -24,7 +24,6 @@ from .cli import (
     SessionCommand,
     SRACliError,
     cached_config_names,
-    check_session_cli_version,
     display_unit,
     run_plan,
     session_command,
@@ -70,7 +69,6 @@ class SRAWorker(AutoProxyWorker):
                     )
                 with session_plan(plan_name):
                     command = session_command(config.instance)
-                    await check_session_cli_version(command)
                     await self._run_cli(config, plan_name, command=command)
             except SRACliError as error:
                 await self.expander.record_user_state(

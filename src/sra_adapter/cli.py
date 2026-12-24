@@ -190,47 +190,6 @@ def session_command(instance: SRAInstanceFields) -> SessionCommand:
     )
 
 
-VERIFIED_CLI_VERSION = "2.28.1"
-
-
-async def check_session_cli_version(command: SessionCommand) -> None:
-    """探测非主会话的 SRA 命令行版本；版本差异或探测失败仅记录警告，不阻断启动。"""
-    manager = ProcessManager()
-    try:
-        await manager.open_process(
-            command.program,
-            str(command.main_py),
-            "--no-admin",
-            "--version",
-            **command.options(),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        process = manager.launched_process
-        if process is None:
-            logger.warning("无法确认目标会话的 SRA 命令行版本，继续运行")
-            return
-        output, _ = await asyncio.wait_for(process.communicate(), 15)
-        detected = output.decode("utf-8", "replace").strip()
-        if process.returncode != 0:
-            logger.warning(
-                f"SRA 版本探测返回非零退出码（{process.returncode}），"
-                f"已跳过版本阻断并继续运行（已核验基线：{VERIFIED_CLI_VERSION}）"
-            )
-            return
-        if detected != VERIFIED_CLI_VERSION:
-            logger.warning(
-                f"当前 SRA 版本（{detected or '未知'}）未经非主桌面验证，"
-                f"已跳过版本阻断并继续运行（已核验基线：{VERIFIED_CLI_VERSION}）"
-            )
-    except (TimeoutError, OSError, RuntimeError) as error:
-        logger.warning(f"无法确认目标会话的 SRA 命令行版本（{error}），继续运行")
-    finally:
-        if await manager.is_running():
-            await manager.kill()
-        await manager.clear()
-
-
 async def run_plan(
     instance: SRAInstanceFields,
     plan_name: str,

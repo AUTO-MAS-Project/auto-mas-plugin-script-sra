@@ -166,8 +166,6 @@ async def test_cli_checks_target_profile_before_running(
         "session_command",
         lambda _: cli.SessionCommand(tmp_path / "python.exe", tmp_path / "main.py"),
     )
-    check = AsyncMock()
-    monkeypatch.setattr(expander, "check_session_cli_version", check)
 
     async def invoke(instance, name, **kwargs):
         assert active == {root / "settings.json", root / "configs" / "Daily.json"}
@@ -180,11 +178,9 @@ async def test_cli_checks_target_profile_before_running(
     if expected_ok:
         w.user_info.set_state.assert_awaited_once_with(status="完成")
         run.assert_awaited_once()
-        check.assert_awaited_once()
     else:
         w.expander.record_user_state.assert_awaited_once()
         run.assert_not_awaited()
-        check.assert_not_awaited()
     assert not active
 
 
@@ -217,37 +213,6 @@ def test_windows_lock_allows_upstream_read_but_refuses_changes(tmp_path):
         with pytest.raises(OSError):
             path.unlink()
     path.write_text("{}")
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "output,exit_code",
-    [(b"2.28.1\r\n", 0), (b"2.29", 0), (b"2.28.1", 1)],
-)
-async def test_version_probe_warns_without_blocking(
-    monkeypatch, tmp_path, output, exit_code
-):
-    executable = tmp_path / "sra-cli.exe"
-    executable.touch()
-    proc = SimpleNamespace(
-        returncode=exit_code, communicate=AsyncMock(return_value=(output, None))
-    )
-    manager = SimpleNamespace(
-        open_process=AsyncMock(),
-        is_running=AsyncMock(return_value=False),
-        clear=AsyncMock(),
-        launched_process=proc,
-    )
-    monkeypatch.setattr(cli, "ProcessManager", lambda: manager)
-    command = cli.SessionCommand(executable, tmp_path / "main.py")
-    await cli.check_session_cli_version(command)
-    assert manager.open_process.call_args.args == (
-        executable,
-        str(command.main_py),
-        "--no-admin",
-        "--version",
-    )
-    manager.clear.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -308,10 +273,8 @@ async def test_real_process_manager_runs_direct_cli_in_its_environment(
     entry.write_text(
         "import json, os, sys\n"
         "from pathlib import Path\n"
-        "if '--version' in sys.argv: print('2.28.1')\n"
-        "else:\n"
-        " Path(os.environ['SRA_TEST_MARKER']).write_text(json.dumps([sys.argv[1:],os.environ['APPDATA']]))\n"
-        " print(json.dumps({'data':{'status':'completed'}}))\n",
+        "Path(os.environ['SRA_TEST_MARKER']).write_text(json.dumps([sys.argv[1:],os.environ['APPDATA']]))\n"
+        "print(json.dumps({'data':{'status':'completed'}}))\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("APPDATA", str(tmp_path / "target-user"))
@@ -321,8 +284,6 @@ async def test_real_process_manager_runs_direct_cli_in_its_environment(
     monkeypatch.setattr(cli, "POLL_INTERVAL", 0.025)
     command = cli.SessionCommand(Path(sys.executable), entry)
     cfg.instance.arguments = ""
-    await cli.check_session_cli_version(command)
-    assert not marker.exists()
     result = await cli.run_plan(
         cfg.instance,
         "Daily",

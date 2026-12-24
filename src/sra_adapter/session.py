@@ -13,12 +13,9 @@ from auto_mas_core.adapters.script import (
     ExecutionSessionCheckContext,
     ExecutionSessionCheckReason,
 )
-from auto_mas_core.utils import get_logger
 
 from .cli import SRACliError, cached_config_names, split_arguments
 from .config import SRAConfig
-
-logger = get_logger("SRA 会话")
 
 
 def cli_prefix_supported(config: SRAConfig) -> bool:
@@ -109,13 +106,6 @@ def session_plan(plan_name: str):
         plan = stack.enter_context(
             _locked_json(root / "configs" / (plan_name + ".json"))
         )
-
-        version = plan.get("version", plan.get("Version"))
-        if version != 4:
-            logger.warning(
-                f"当前 SRA 方案版本（{version!r}）不是已核验的 v4，"
-                "已跳过版本阻断并继续校验关键安全开关"
-            )
 
         def is_off(group: object, *keys: str) -> bool:
             if not isinstance(group, dict):
