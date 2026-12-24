@@ -43,5 +43,12 @@
   "plugins.sra_adapter.script.config.info.label": "Basic info",
   "plugins.sra_adapter.script.config.info.name.label": "Script name",
   "plugins.sra_adapter.user.config.info.name.label": "Username",
-  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "Save OBS replay on failure"
+  "plugins.sra_adapter.config.run.failure_replay_enabled.label": "Save OBS replay on failure",
+  "plugins.sra_adapter.config.run.label": "Run settings",
+  "plugins.sra_adapter.config.server.request_timeout.tip": "Time limit in seconds for each HTTP request.",
+  "plugins.sra_adapter.config.server.start_timeout.tip": "Time in seconds to wait for the server to become ready after startup.",
+  "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "Save an OBS replay if the task fails.",
+  "plugins.sra_adapter.user.config.info.notes.tip": "Notes for this account.",
+  "plugins.sra_adapter.user.config.info.remained_day.tip": "Remaining days; -1 means unlimited.",
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "Send this account's result to its notification channels after each run. When off, this account receives no notifications."
 }
