@@ -50,5 +50,5 @@
   "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "Save an OBS replay if the task fails.",
   "plugins.sra_adapter.user.config.info.notes.tip": "Notes for this account.",
   "plugins.sra_adapter.user.config.info.remained_day.tip": "Remaining days; -1 means unlimited.",
-  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "Include run statistics in notifications."
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "Send this account's result to its notification channels after each run. When off, this account receives no notifications."
 }

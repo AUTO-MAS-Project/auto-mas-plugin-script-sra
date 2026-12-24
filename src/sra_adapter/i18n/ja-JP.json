@@ -50,5 +50,5 @@
   "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "タスクが失敗した場合に OBS のリプレイを保存します。",
   "plugins.sra_adapter.user.config.info.notes.tip": "このアカウントのメモです。",
   "plugins.sra_adapter.user.config.info.remained_day.tip": "残り日数です。-1 は無制限です。",
-  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "通知に実行統計を含めます。"
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "実行終了後に結果をこのアカウントの通知先へ送信します。オフにすると、このアカウントには通知が届きません。"
 }

@@ -50,5 +50,5 @@
   "plugins.sra_adapter.config.run.failure_replay_enabled.tip": "任务失败时保存 OBS 回放。",
   "plugins.sra_adapter.user.config.info.notes.tip": "此账号的备注。",
   "plugins.sra_adapter.user.config.info.remained_day.tip": "剩余天数；-1 表示不限制。",
-  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "在通知中发送运行统计。"
+  "plugins.sra_adapter.user.config.notify.if_send_statistic.tip": "运行结束后把结果发送到此账号的通知渠道；关闭后此账号不会收到通知。"
 }
