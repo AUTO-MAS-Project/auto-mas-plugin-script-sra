@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-mas-sra-adapter"
-version = "1.0.1"
+version = "1.0.2"
 description = "SRA (StarRailAssistant) script adapter for AUTO-MAS"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -12,7 +12,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [{ name = "AUTO-MAS Team" }]
 keywords = ["auto-mas-plugin", "auto-mas-id:sra_adapter"]
-dependencies = ["auto-mas-core==5.10.0b2", "httpx>=0.28"]
+dependencies = ["auto-mas-core==5.10.0b3", "httpx>=0.28"]
 
 [project.urls]
 Changelog = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/blob/dev/CHANGELOG.md"
