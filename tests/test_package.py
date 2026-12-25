@@ -46,3 +46,5 @@ def test_distribution():
     [wheel] = (Path(__file__).resolve().parents[1] / "dist").glob("*.whl")
     with ZipFile(wheel) as archive:
         _check_market_metadata(archive)
+        icon = archive.read("sra_adapter/auto_mas_icon.png")
+        assert icon.startswith(b"\x89PNG\r\n\x1a\n")
