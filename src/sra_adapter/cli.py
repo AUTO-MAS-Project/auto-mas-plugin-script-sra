@@ -85,7 +85,7 @@ def cached_config_names() -> list[str]:
     """读取 SRA 缓存中的 ConfigNames；缓存缺失或损坏时返回空列表。"""
     cache = app_data_directory() / "cache.json"
     try:
-        data = json.loads(cache.read_text(encoding="utf-8"))
+        data = json.loads(cache.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return []
     names = data.get("ConfigNames") if isinstance(data, dict) else None
@@ -94,7 +94,9 @@ def cached_config_names() -> list[str]:
     return [name for name in names if isinstance(name, str) and name.strip()]
 
 
-def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str]:
+def build_run_arguments(
+    instance: SRAInstanceFields, plan_name: str, *, include_prefix: bool = True
+) -> list[str]:
     """拼出一次 ``run + task status --json`` 的 CLI 参数。
 
     ``--no-admin`` 让 SRA 不自我提权重启：否则子进程会立刻退出，后续输出与
@@ -102,8 +104,9 @@ def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str
     """
     plan = plan_name.replace('"', "").strip()
     command = f'run "{plan}"+{STATUS_COMMAND}'
+    prefix = split_arguments(instance.arguments) if include_prefix else []
     return [
-        *split_arguments(instance.arguments),
+        *prefix,
         "--no-admin",
         "-c",
         command,
@@ -140,6 +143,53 @@ def desktop_program(raw: str) -> Path:
     )
 
 
+@dataclass(frozen=True)
+class SessionCommand:
+    program: Path
+    main_py: Path
+
+    @property
+    def cwd(self) -> Path:
+        return self.main_py.parent
+
+    def options(self) -> dict[str, Any]:
+        # 官方 launcher 同样禁用用户 site；不能把宿主 PYTHONPATH 注入 SRA。
+        env = os.environ.copy()
+        env.pop("PYTHONPATH", None)
+        env["PYTHONNOUSERSITE"] = "1"
+        return {"cwd": self.cwd, "env": env}
+
+
+def session_command(instance: SRAInstanceFields) -> SessionCommand:
+    # 官方 SRA-cli.exe 是等待内嵌 Python 的中转器。直接持有加载 main.py 的进程，
+    # 取消/超时才能终止真实任务，而不只杀掉中转器。也支持直接配置 python.exe + main.py。
+    launcher = resolve_program(instance.exe_path.strip())
+    args = split_arguments(instance.arguments)
+    name = launcher.name.lower()
+    if name == "sra-cli.exe" and not args:
+        root = launcher.parent
+        interpreter, main = root / "python" / "python.exe", root / "main.py"
+        if interpreter.is_file() and main.is_file():
+            return SessionCommand(interpreter, main)
+        raise SRACliError(
+            "非主会话需要完整原版 SRA 安装目录（SRA-cli.exe、python/python.exe 和 main.py）"
+        )
+    if (
+        name in {"python.exe", "python3.exe", "python"}
+        and len(args) == 1
+        and Path(args[0]).name.lower() == "main.py"
+    ):
+        raw_main = Path(args[0])
+        main = raw_main if raw_main.is_absolute() else launcher.parent / raw_main
+        if main.is_file():
+            return SessionCommand(launcher, main.resolve())
+        raise SRACliError(f"未找到 SRA 入口脚本：{main}")
+    raise SRACliError(
+        "非主会话支持完整原版 SRA 目录（SRA-cli.exe，无附加参数）"
+        "或直接配置 python.exe + main.py"
+    )
+
+
 async def run_plan(
     instance: SRAInstanceFields,
     plan_name: str,
@@ -147,6 +197,7 @@ async def run_plan(
     timeout_minutes: int,
     is_cancelled: Callable[[], bool],
     on_unit: Callable[[str], Awaitable[None]],
+    command: SessionCommand | None = None,
 ) -> SRACliOutcome:
     """运行一轮方案并等待 CLI 进程结束。
 
@@ -154,8 +205,10 @@ async def run_plan(
         SRACliError: 程序缺失、启动失败、超时或未拿到可读取的任务状态
         asyncio.CancelledError: 用户停止任务（已终止 CLI 进程）
     """
-    program = resolve_program(instance.exe_path.strip())
-    arguments = build_run_arguments(instance, plan_name)
+    program = command.program if command else resolve_program(instance.exe_path.strip())
+    arguments = build_run_arguments(instance, plan_name, include_prefix=command is None)
+    if command:
+        arguments.insert(0, str(command.main_py))
     manager = ProcessManager()
     state = _RunState()
 
@@ -164,7 +217,7 @@ async def run_plan(
         await manager.open_process(
             program,
             *arguments,
-            cwd=program.parent,
+            **(command.options() if command else {"cwd": program.parent}),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -195,9 +248,14 @@ async def run_plan(
                             f"SRA 任务超过 {timeout_minutes} 分钟未结束，已终止命令行进程"
                         )
                     await asyncio.sleep(POLL_INTERVAL)
-                return await _outcome(state, getattr(process, "returncode", None))
             finally:
                 await _finish_readers(streams)
+        return await _outcome(state, getattr(process, "returncode", None))
+    except asyncio.CancelledError:
+        # 外部 task.cancel() 没有设置轮询标志时仍须停止本轮 CLI，之后才能释放配置读锁。
+        if await manager.is_running():
+            await manager.kill()
+        raise
     finally:
         await manager.clear()
 
