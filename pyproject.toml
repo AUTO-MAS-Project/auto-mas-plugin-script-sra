@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-mas-sra-adapter"
-version = "1.0.0"
+version = "1.0.1"
 description = "SRA (StarRailAssistant) script adapter for AUTO-MAS"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
