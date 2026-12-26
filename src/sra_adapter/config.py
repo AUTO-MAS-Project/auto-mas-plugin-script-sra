@@ -8,8 +8,6 @@ AUTO-MAS 只负责跨游戏调度与调用，不再覆写 SRA 的账号、游戏
 
 from __future__ import annotations
 
-from logging import PlaceHolder
-from tkinter import _PlaceInfo
 from typing import Annotated, Literal
 
 from auto_mas_core import (
