@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
-from auto_mas_core import ScriptAdapterPlugin, ScriptTypeDecl, TaskMode, plugin_route
-from auto_mas_core.host.models_schema import ComboBoxItem, ComboBoxOut
+from auto_mas_core import (
+    ScriptAdapterPlugin,
+    ScriptTypeDecl,
+    TaskMode,
+)
 
-from .cli import cached_config_names
 from .config import SRAConfig, SRAUserConfig
 from .expander import SRAExpander
+from .profiles import RESTORE, SHARED_RESTORE
 from .server import shutdown_server
+from .session import session_reason
+from .stages import SRAPluginConfig, StageService, router
 
 
 class SRAAdapterPlugin(ScriptAdapterPlugin):
-    """纯直控：按账号绑定的 SRA 方案名调用上游执行。"""
+    """注册共享与独立配置的 SRA 托管。"""
 
+    config_class = SRAPluginConfig
+    api_router = router
+    provides_services = {"sra.stages": "stage_options"}
     wants = ("obs.save_replay",)
     script_type_key = "SRA"
     decl = ScriptTypeDecl(
@@ -21,16 +29,21 @@ class SRAAdapterPlugin(ScriptAdapterPlugin):
         script_type=SRAConfig,
         user_type=SRAUserConfig,
         expander_class=SRAExpander,
-        supported_modes=(TaskMode.AUTO_PROXY,),
+        supported_modes=(
+            TaskMode.AUTO_PROXY,
+            TaskMode.SCRIPT_CONFIG,
+            TaskMode.SCRIPT_VIEW,
+        ),
+        execution_session_check=session_reason,
+        restore_pools=(RESTORE, SHARED_RESTORE),
     )
 
-    @plugin_route("/options/sra_configs")
-    def list_configs(self) -> ComboBoxOut:
-        """从 SRA 缓存列出方案名，供账号页下拉选择。"""
-        names = cached_config_names()
-        return ComboBoxOut(
-            data=[ComboBoxItem(value=name, label=name) for name in names]
-        )
+    async def on_enable(self) -> None:
+        assert isinstance(self.config, SRAPluginConfig)
+        self.stages = StageService(self.config)
+
+    async def stage_options(self, script: SRAConfig, refresh: bool):
+        return await self.stages.read(script, refresh)
 
     async def on_disable(self) -> None:
         """停用插件时回收由插件启动的 SRA Server。"""

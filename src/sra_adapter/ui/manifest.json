@@ -1,0 +1,7 @@
+{
+  "manifestVersion": 1,
+  "pages": {
+    "user": { "web": { "entry": "user.js", "panelApi": 2, "styles": ["user.css"] } }
+  },
+  "bindings": [{ "surface": "user", "scriptType": "SRA", "page": "user" }]
+}
