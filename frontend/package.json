@@ -1,0 +1,17 @@
+{
+  "name": "sra-adapter-panel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.5",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vue": "^3.5.32",
+    "vue-tsc": "^3.2.0"
+  }
+}
