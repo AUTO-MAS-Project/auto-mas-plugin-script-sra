@@ -36,7 +36,9 @@ def config(mode="cli"):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("target", ["main", "child_session", "local_user"])
 @pytest.mark.parametrize("mode", ["server", "cli"])
-async def test_registered_host_contract(target, mode):
+async def test_registered_host_contract(target, mode, tmp_path, monkeypatch):
+    # CI 的解释器在仓库内。独立宿主工作目录使它符合外部脚本的路径校验。
+    monkeypatch.chdir(tmp_path)
     spec = ExecutionSessionSpec.resolve(
         "local_user:alice" if target == "local_user" else target
     )
@@ -198,6 +200,7 @@ async def test_worker_isolates_login_and_uses_managed_game(
 
 @pytest.mark.skipif(sys.platform != "win32", reason="真实 Windows 文件共享语义")
 def test_worker_cleans_credentials_when_game_holds_cache_lock(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     root = tmp_path / "SRA"
     monkeypatch.setattr(cli, "app_data_directory", lambda: root)
     monkeypatch.setattr(
@@ -306,8 +309,8 @@ async def test_real_process_manager_runs_direct_cli_in_its_environment(
     )
     monkeypatch.setenv("APPDATA", str(tmp_path / "target-user"))
     monkeypatch.setenv("SRA_TEST_MARKER", str(marker))
+    monkeypatch.chdir(tmp_path)
     cfg = config()
-    cfg.instance.exe_path = sys.executable
     monkeypatch.setattr(cli, "POLL_INTERVAL", 0.025)
     command = (
         cli.SessionCommand(Path(sys.executable), entry, settings.parents[1])
