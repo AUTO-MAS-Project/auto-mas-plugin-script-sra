@@ -69,13 +69,17 @@ async def test_cancel_during_capture_propagates(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_sra_worker_keeps_device_and_archives_last_result(monkeypatch):
+    from auto_mas_core import TaskMode
+
     from sra_adapter.expander import SRAExpander
 
     expander = object.__new__(SRAExpander)
     from sra_adapter.config import SRAConfig
 
     expander.script_config = SRAConfig.build()
-    expander.task_info = SimpleNamespace(info=SimpleNamespace(status="running"))
+    expander.task_info = SimpleNamespace(
+        mode=TaskMode.AUTO_PROXY, info=SimpleNamespace(status="running")
+    )
     expander.script_info = SimpleNamespace(info=SimpleNamespace(name="SRA"))
     expander.context = SimpleNamespace(with_params=lambda params: params)
     log = SimpleNamespace(
@@ -119,3 +123,29 @@ async def test_replay_requires_desktop_and_opt_in(monkeypatch, worker, enabled):
     await history.save_history(record, replay=enabled)
     save.assert_awaited_once_with(record)
     replay.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_logflow_publishes_nodes_on_host_account():
+    user = history.TaskUserItem(name="SRA")
+    now = datetime.now().timestamp()
+    lines = await history.report_steps(
+        user, [("warning", "重试", now), ("success", "完成", now)]
+    )
+    assert user.log_analysis.close_reason == "complete"
+    assert [item.status for item in user.log_analysis.nodes] == ["warning", "success"]
+    assert len(lines) == 2 and "重试" in lines[0] and "完成" in lines[1]
+
+
+@pytest.mark.asyncio
+async def test_logflow_failure_preserves_completion_report(monkeypatch):
+    from unittest.mock import Mock
+
+    user = SimpleNamespace(set_completion_details=Mock())
+    monkeypatch.setattr(
+        history, "analyze_logs", Mock(side_effect=RuntimeError("offline"))
+    )
+    assert await history.report_steps(user, [("failed", "退出失败", 1.0)]) == [
+        "退出失败"
+    ]
+    user.set_completion_details.assert_called_once_with(("退出失败",))

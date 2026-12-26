@@ -17,8 +17,7 @@ _start_lock = asyncio.Lock()
 _managers: dict[str, ProcessManager] = {}
 
 
-async def _probe(config: SRAServerFields) -> bool:
-    client = SRAClient(config.url, config.access_token, float(config.request_timeout))
+async def _probe(client: SRAClient) -> bool:
     try:
         await client.status()
         return True
@@ -31,11 +30,11 @@ async def _probe(config: SRAServerFields) -> bool:
         return False
 
 
-async def _wait_ready(config: SRAServerFields) -> None:
+async def _wait_ready(config: SRAServerFields, client: SRAClient) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + config.start_timeout
     while loop.time() < deadline:
-        if await _probe(config):
+        if await _probe(client):
             logger.info(f"SRA Server 已就绪：{config.url}")
             return
         await asyncio.sleep(1)
@@ -46,10 +45,10 @@ async def _wait_ready(config: SRAServerFields) -> None:
 
 
 async def ensure_server_running(
-    instance: SRAInstanceFields, config: SRAServerFields
+    instance: SRAInstanceFields, config: SRAServerFields, client: SRAClient
 ) -> None:
     """服务端不可达时按托管配置自动启动并等待就绪。"""
-    if await _probe(config):
+    if await _probe(client):
         return
 
     if not config.auto_start:
@@ -57,17 +56,17 @@ async def ensure_server_running(
             f"无法连接 SRA Server（{config.url}），且托管设置未启用自动启动"
         )
 
-    exe_path = instance.exe_path.strip()
+    exe_path = instance.exe_path
     if not exe_path:
         raise SRARequestError(
             f"无法连接 SRA Server（{config.url}）。请先运行 sra serve，"
-            "或在运行方式中填写 SRA 命令行程序路径以启用自动启动"
+            "或在托管设置中选择 SRA 所在目录以启用自动启动"
         )
 
     key = config.url.strip().rstrip("/").lower()
     async with _start_lock:
         # 等锁期间可能已被其它账号启动
-        if await _probe(config):
+        if await _probe(client):
             return
 
         manager = _managers.get(key)
@@ -86,7 +85,7 @@ async def ensure_server_running(
             await manager.open_process(exe, *arguments, cwd=exe.parent, owned=False)
             _managers[key] = manager
 
-        await _wait_ready(config)
+        await _wait_ready(config, client)
 
 
 async def shutdown_server() -> None:

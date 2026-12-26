@@ -1,0 +1,292 @@
+@scope (.mas-plugin-root[data-plugin-id="sra_adapter"]) {
+  .sra-tasks {
+    display: grid;
+    grid-template-columns: clamp(168px, 20%, 204px) minmax(0, 1fr);
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .sra-list {
+    padding: 12px 10px;
+    border-right: 1px solid var(--ant-color-border-secondary);
+  }
+  .sra-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 6px;
+  }
+  .sra-row:hover {
+    background: var(--ant-color-fill-quaternary);
+  }
+  .sra-row.selected {
+    color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+  }
+  .sra-row > button:first-child {
+    flex: 1;
+    min-height: 41px;
+    padding: 6px 0;
+    border: none;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+  .sra-kind {
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    margin: 0 12px 4px;
+  }
+  .sra-row + .sra-kind {
+    margin-top: 12px;
+    border-top: 1px solid var(--ant-color-border-secondary);
+    padding-top: 12px;
+  }
+  .sra-detail {
+    padding: 16px 20px;
+    min-width: 0;
+    container-type: inline-size;
+    border-radius: 0 9px 9px 0;
+  }
+  .sra-detail.muted {
+    background: var(--ant-color-fill-quaternary);
+    filter: grayscale(1);
+  }
+  .sra-detail.muted > div {
+    opacity: 0.63;
+  }
+  .sra-week-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-height: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+  }
+  .sra-week-header .ant-tag {
+    margin: 0;
+  }
+  .sra-week {
+    display: grid;
+    grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
+    gap: 20px 24px;
+    margin-top: 20px;
+  }
+  .sra-week > span {
+    align-self: start;
+    line-height: 32px;
+  }
+  .sra-week p {
+    font-size: 12px;
+    margin: 6px 0 0;
+    color: var(--ant-color-text-secondary);
+  }
+  .sra-week .ant-radio-group {
+    display: flex;
+    max-width: 448px;
+  }
+  .sra-week .ant-radio-button-wrapper {
+    flex: 1;
+    padding-inline: 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .sra-week-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    min-height: 32px;
+    align-items: center;
+  }
+  .sra-week-options .ant-checkbox-wrapper {
+    margin: 0;
+  }
+  .sra-week-fields {
+    display: grid;
+    gap: 10px;
+    max-width: 448px;
+  }
+  .sra-week-fields > * {
+    min-width: 0;
+  }
+  .sra-week-fields .sra-week-options {
+    min-height: 22px;
+  }
+  .sra-week-controls,
+  .sra-week-pick {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .sra-week-controls .ant-radio-group {
+    width: 192px;
+    margin-right: 12px;
+  }
+  .sra-week-controls .ant-select {
+    width: 140px;
+  }
+  .sra-week-controls .ant-input-number-group-wrapper {
+    width: 124px;
+  }
+  .sra-week-pick .ant-select {
+    flex: 1;
+    min-width: 0;
+  }
+  .sra-week-pick .ant-btn {
+    padding-inline: 4px;
+    color: var(--ant-color-text-secondary);
+  }
+  .sra-week > span .ant-checkbox-wrapper {
+    line-height: 32px;
+  }
+  .sra-week > span .ant-checkbox-wrapper > span:last-child {
+    padding-right: 0;
+  }
+  .sra-week-fields.is-off {
+    opacity: 0.55;
+    filter: grayscale(1);
+  }
+  .sra-week-fields .ant-checkbox-wrapper {
+    margin-inline-start: 0;
+  }
+  .sra-week-pick .ant-select-selection-item {
+    text-overflow: ellipsis;
+  }
+  .sra-week-fields p {
+    margin: 0;
+  }
+  @container (max-width: 520px) {
+    .sra-week {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .sra-week > span {
+      line-height: 24px;
+    }
+    .sra-week > span:not(:first-child) {
+      margin-top: 8px;
+    }
+    .sra-week .ant-radio-button-wrapper {
+      font-size: 12px;
+    }
+  }
+  .sra-detail .sra-stages p {
+    margin: 6px 0 14px;
+    color: var(--ant-color-text-secondary);
+  }
+  .sra-options {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .sra-options .ant-checkbox-wrapper {
+    margin: 0;
+  }
+  .sra-options.inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+  }
+  .sra-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .sra-head strong {
+    margin-right: auto;
+  }
+  .sra-grid {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 0.84fr) minmax(0, 1.3fr) 54px 61px 58px 72px;
+    gap: 8px;
+    align-items: center;
+  }
+  .sra-columns,
+  .sra-entry small,
+  .sra-index {
+    font-size: 12px;
+    color: var(--ant-color-text-secondary);
+  }
+  .sra-columns {
+    padding-top: 4px;
+  }
+  .sra-columns span:nth-child(n + 4),
+  .sra-index,
+  .sra-auto {
+    text-align: center;
+  }
+  .sra-entry {
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+    padding: 10px 0;
+  }
+  .sra-entry small {
+    display: block;
+    margin: 4px 0 0 26px;
+  }
+  .sra-grid .ant-select,
+  .sra-grid .ant-input-number {
+    width: 100%;
+    min-width: 0;
+  }
+  .sra-number > span {
+    display: none;
+  }
+  .sra-actions {
+    display: flex;
+  }
+  .sra-actions .ant-btn:not(:disabled) {
+    color: var(--ant-color-text-secondary);
+  }
+  @container (max-width: 620px) {
+    .sra-columns {
+      display: none;
+    }
+    .sra-grid {
+      grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 72px;
+    }
+    .sra-grid .ant-select:nth-child(2) {
+      grid-column: 2 / 4;
+    }
+    .sra-grid .ant-select:nth-child(3) {
+      grid-column: 4 / -1;
+    }
+    .sra-auto {
+      grid-column: 2;
+    }
+    .sra-auto::before {
+      content: attr(data-label);
+    }
+    .sra-auto::before,
+    .sra-number > span {
+      color: var(--ant-color-text-secondary);
+      font-size: 12px;
+      display: block;
+      text-align: center;
+    }
+    .sra-actions {
+      align-self: end;
+      margin-bottom: 4px;
+    }
+  }
+  @media (max-width: 720px) {
+    .sra-tasks {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sra-list {
+      border-right: 0;
+      border-bottom: 1px solid var(--ant-color-border-secondary);
+    }
+    .sra-detail {
+      padding: 12px;
+    }
+  }
+}
