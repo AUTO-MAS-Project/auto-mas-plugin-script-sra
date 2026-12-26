@@ -27,10 +27,8 @@ def test_declarative_hints_use_host_capabilities():
     assert _hint(SRAConfig, "server", "start_timeout")["show_when"] == {
         "server.auto_start": [True]
     }
-    assert _hint(SRAUserConfig, "account", "open_config_ui")["action_ref"] == "@header"
-    assert (
-        _hint(SRAUserConfig, "account", "plan_name")["option_source"] == "sra_configs"
-    )
+    assert _hint(SRAConfig, "info", "path")["path_kind"] == "folder"
+    assert _hint(SRAUserConfig, "info", "password")["secret"]
 
 
 def test_string_fields_validate_with_host_rules():
@@ -44,18 +42,8 @@ def test_string_fields_validate_with_host_rules():
     assert script.server.url == ""
 
 
-def test_user_tags_and_notify_visibility():
-    user = SRAUserConfig.model_validate(
-        {
-            "info": {"notes": "备注", "remained_day": 5},
-            "account": {"plan_name": "Default"},
-        }
-    )
-    assert [tag.text for tag in user.compute_tags()] == [
-        "方案：Default",
-        "剩余 5 天",
-        "备注",
-    ]
+def test_user_notify_visibility():
+    user = SRAUserConfig.build()
     assert user._ui_visibility("notify", "if_send_statistic") is UiVisibility.DISABLE
     user.notify.enabled = True
     assert user._ui_visibility("notify", "if_send_statistic") is UiVisibility.SHOW

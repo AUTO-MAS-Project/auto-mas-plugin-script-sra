@@ -1,0 +1,6 @@
+declare module '@auto-mas/host'
+declare module '@auto-mas/blocks'
+declare module '@auto-mas/ui'
+declare module '@auto-mas/controls'
+declare module '@ant-design/icons-vue'
+declare module 'vue-i18n'
