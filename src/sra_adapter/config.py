@@ -8,11 +8,14 @@ AUTO-MAS 只负责跨游戏调度与调用，不再覆写 SRA 的账号、游戏
 
 from __future__ import annotations
 
+from logging import PlaceHolder
+from tkinter import _PlaceInfo
 from typing import Annotated, Literal
 
 from auto_mas_core import (
     ConfigCollection,
     ConfigGroup,
+    ExecutablePath,
     PluginError,
     ScriptEntry,
     Trigger,
@@ -36,9 +39,9 @@ class SRAInstanceFields(ConfigGroup):
         default="cli",
         description="cli：直接运行本机 SRA 命令行；server：连接 SRA Server HTTP API",
     )
-    exe_path: str = Field(
-        default="",
-        description="SRA 命令行程序路径，如 sra-cli.exe 或 python.exe；服务端方式用于自动拉起",
+    exe_path: ExecutablePath = Field(
+        default=None,
+        description="SRA 命令行程序路径，如 SRA.exe 或 python.exe；服务端方式用于自动拉起",
     )
     arguments: str = Field(
         default="",

@@ -110,21 +110,27 @@ def build_run_arguments(instance: SRAInstanceFields, plan_name: str) -> list[str
     ]
 
 
-def resolve_program(raw: str) -> Path:
+def resolve_program(raw: str | Path | None) -> Path:
     """解析 CLI 程序路径；支持 PATH 中的命令名（如 pip 安装的 sra-cli）。"""
-    candidate = Path(raw)
-    if candidate.is_file():
-        return candidate.resolve()
-    located = shutil.which(raw)
-    if located is not None:
-        return Path(located)
+    if isinstance(raw, Path):
+        if raw.is_file():
+            return raw.resolve()
+        raw = str(raw)
+    text = (raw or "").strip()
+    if text:
+        candidate = Path(text)
+        if candidate.is_file():
+            return candidate.resolve()
+        located = shutil.which(text)
+        if located is not None:
+            return Path(located)
     raise SRACliError(
         "未找到 SRA 命令行程序，请在托管设置的运行方式中填写可执行文件路径"
-        "（sra-cli.exe 或 python.exe）"
+        "（SRA.exe 或 python.exe）"
     )
 
 
-def desktop_program(raw: str) -> Path:
+def desktop_program(raw: str | Path | None) -> Path:
     """按命令行程序定位同目录的 SRA 桌面端。
 
     完整发行包的 ``SRA.exe``（图形界面）、``SRA-cli.exe`` 与
@@ -154,7 +160,7 @@ async def run_plan(
         SRACliError: 程序缺失、启动失败、超时或未拿到可读取的任务状态
         asyncio.CancelledError: 用户停止任务（已终止 CLI 进程）
     """
-    program = resolve_program(instance.exe_path.strip())
+    program = resolve_program(instance.exe_path)
     arguments = build_run_arguments(instance, plan_name)
     manager = ProcessManager()
     state = _RunState()

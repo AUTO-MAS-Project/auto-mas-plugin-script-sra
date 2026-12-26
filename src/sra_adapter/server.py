@@ -57,8 +57,8 @@ async def ensure_server_running(
             f"无法连接 SRA Server（{config.url}），且托管设置未启用自动启动"
         )
 
-    exe_path = instance.exe_path.strip()
-    if not exe_path:
+    exe_path = instance.exe_path
+    if exe_path is None:
         raise SRARequestError(
             f"无法连接 SRA Server（{config.url}）。请先运行 sra serve，"
             "或在运行方式中填写 SRA 命令行程序路径以启用自动启动"

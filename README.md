@@ -37,7 +37,7 @@ AUTO-MAS 的 StarRailAssistant（SRA）纯直控插件。参照 [issue #2425](ht
 1. 在 SRA 桌面端或服务端 WebUI 中配置好账号与玩法，保存为一个方案。
 2. 插件中心启用 `sra_adapter`。
 3. 新建 `SRA` 托管，在「运行方式」中选择控制方式：
-   - **命令行（默认）**：填写本机 SRA CLI 程序，如 `sra-cli.exe`；打包版可填 `python.exe`，并在「程序参数」中填写 `main.py`。
+   - **命令行（默认）**：填写本机 SRA 程序，如 `SRA.exe`；打包版可填 `python.exe`，并在「程序参数」中填写 `main.py`。
    - **服务端（第二种方式）**：填写 SRA Server 地址（默认 `http://127.0.0.1:5073`），需要时启用自动启动（复用上面的命令行程序拉起 `serve`）。
 4. 新建账号：只选择 **方案名**（下拉读取 `%APPDATA%\SRA\cache.json` 的 `ConfigNames`）。
 5. 建调度任务运行。
