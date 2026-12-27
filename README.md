@@ -27,11 +27,31 @@
 }
 -->
 
-# auto-mas-sra-adapter
+<h1 align="center">AUTO-MAS · SRA 专项</h1>
 
-AUTO-MAS 的 StarRailAssistant 专项。MAS 管理共享和独立的基础配置，每个账号单独保存任务配置与进度，SRA 只需编辑和运行 `Default`。游戏内操作、登录和结果判定由 SRA 完成。
+<p align="center">通过 StarRailAssistant 安排《崩坏：星穹铁道》的日常和周常任务。</p>
+
+<p align="center">
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AUTO-MAS-Project/auto-mas-plugin-script-sra?style=flat-square"></a>
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/forks"><img alt="Forks" src="https://img.shields.io/github/forks/AUTO-MAS-Project/auto-mas-plugin-script-sra?style=flat-square"></a>
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/commits/main"><img alt="最近提交" src="https://img.shields.io/github/last-commit/AUTO-MAS-Project/auto-mas-plugin-script-sra?style=flat-square"></a>
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/graphs/contributors"><img alt="贡献人数" src="https://img.shields.io/github/contributors/AUTO-MAS-Project/auto-mas-plugin-script-sra?style=flat-square"></a>
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/AUTO-MAS-Project/auto-mas-plugin-script-sra/ci.yml?style=flat-square"></a>
+  <a href="https://pypi.org/project/auto-mas-sra-adapter/"><img alt="PyPI" src="https://img.shields.io/pypi/v/auto-mas-sra-adapter?style=flat-square"></a>
+  <a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/blob/main/LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/AUTO-MAS-Project/auto-mas-plugin-script-sra?style=flat-square"></a>
+</p>
+
+<!-- maintainers:start -->
+**主要负责人**　[@Shasnow](https://github.com/Shasnow)
+<!-- maintainers:end -->
+
+## 功能介绍
+
+为各账号选择共享或独立的 SRA 基础配置，分别保存登录设置、任务和周常进度。可以在本机运行，也可以连接 SRA Server。SRA 使用 Default 方案执行登录和游戏任务，AUTO-MAS 按账号记录运行结果。
 
 ## 首次使用
+
+在插件中心启用 SRA 专项，新建托管后按以下步骤配置。
 
 1. 在托管页选择 **SRA 所在目录**。官方完整包会自动识别命令行、内置 Python 和桌面程序。使用源码版时，目录留空，在「高级启动设置」中填写 Python 程序和 main.py 路径。
 2. 本机运行时，在「游戏管理」添加 Windows 进程客户端，指定星穹铁道的游戏程序。先在托管页选择游戏和设备，再为每个账号选择「继承托管」或单独指定另一套游戏和设备。
@@ -41,7 +61,7 @@ AUTO-MAS 的 StarRailAssistant 专项。MAS 管理共享和独立的基础配置
 
 本机 CLI 启动前，插件在内存中合并基础配置和账号覆写，用当前 Windows 用户的 DPAPI 加密新填的账号 ID 和密码，再一次性替换运行用的 `Default.json`。加密失败会在写入前停止。独立运行的 SRA Server 请使用包含上游修复的版本。
 
-## 调度规则
+### 调度规则
 
 MAS 在托管触发时按派发顺序逐账号执行。未启用或剩余天数为 0 的账号直接跳过。每次进入账号时，以该账号所选区服的 04:00 为分界确定本轮所属游戏日和周。跨过重置时间时，本轮仍按进入账号时的日期结算。
 
@@ -56,14 +76,14 @@ MAS 在托管触发时按派发顺序逐账号执行。未启用或剩余天数�
 
 MAS 玩法存档位于 `data/<托管 ID>/<Default 或账号 ID>/ConfigFile/`。托管页的「配置恢复」只恢复共享基础方案。账号页的「配置恢复」可恢复基础玩法和该账号的区服、任务设置，恢复共享配置会影响使用它的所有账号。登录凭据单独保存在账号目录，不参与共享和恢复预览。请妥善保管本机数据和备份。
 
-## 配置生效顺序
+### 配置生效顺序
 
 1. **配置来源**决定编辑和运行的基础文件。共享来源读取托管的 Default，独立来源读取当前账号的副本。首次使用可从 SRA 当前的 Default 初始化。另一个来源已有的配置不随切换改变。
 2. **基础覆写**只作用于运行副本。本机运行始终使用当前账号实际取得的设备路径，忽略 SRA 全局路径。填写账号 ID 和密码后，MAS 会覆写登录信息。两者均未填写时沿用本账号保存的登录信息。启动和退出游戏始终启用，原方案中的关机、注销、休眠、登出和退出应用选项在本次运行中关闭。
 3. **常规覆写**开启时按账号选择的任务逐项运行。「任务配置」中各项设置直接生效，包括未勾选的选项。关闭「覆写常规配置」后，按所选 SRA 基础配置执行，MAS 保存的选项仍然保留。
 4. **运行结束**后丢弃工作副本。只有首次导入和显式编辑会保存基础配置。账号备份记录来源、基础文件、常规覆写开关和任务选项。跨来源恢复会切换来源，恢复共享基础文件会影响其他共享账号。恢复不会替换登录凭据、游戏绑定或周常进度。
 
-### 游戏绑定的范围
+#### 游戏绑定的范围
 
 - 本机 CLI 与本机 SRA Server 都要选择游戏和设备。托管未选时整轮无法派发，账号「未选择」时该账号无法执行。切换共享或独立配置、关闭常规覆写，都不会改变游戏绑定。
 - 「继承托管」跟随托管的游戏和设备。托管改为账号已独立选择的游戏时，该账号自动改为继承。SRA 直接启动游戏，不使用 MAS 启动器参数。游戏服务器属于账号基础覆写，国服、B 服、国际服亚洲、欧洲、美洲、台港澳均由 MAS 指定。关闭常规覆写仍会按账号选服。
@@ -72,7 +92,7 @@ MAS 玩法存档位于 `data/<托管 ID>/<Default 或账号 ID>/ConfigFile/`。�
 
 正常执行时，同一账号的各项玩法复用一次启动的游戏。账号结束后由 SRA 退出游戏，下一个账号重新启动，最后一个账号结束后同样退出。任务明确失败且重试耗尽时会尝试退出。手动停止、超时或连接中断时不追加退出命令。
 
-## 日常与周常
+### 日常与周常
 
 | 顺序 | 设置 |
 | --- | --- |
@@ -88,11 +108,11 @@ MAS 玩法存档位于 `data/<托管 ID>/<Default 或账号 ID>/ConfigFile/`。�
 
 常规覆写启用后仅运行 MAS 列表中的指定关卡，空列表不沿用原方案的关卡。培养目标与多倍活动仍由 SRA 按设置处理。
 
-## 服务端
+### 服务端
 
 在「高级启动设置」切换至服务端，填写 SRA Server 地址和访问令牌，默认地址为 http://127.0.0.1:5073。自动拉起需要选择本机 SRA 目录。服务端接口无法确认桌面当前方案，需预先存在 Default。插件只操作远端 Default，保留其他方案。编辑时请在 WebUI 保存 Default 后，回到 MAS 点击「保存并关闭」。托管运行需要启用鉴权。远程交接以 SRA 的退出结果为准，无法确认时会阻止本轮后续账号执行。更换地址或令牌后需要重新保存配置。
 
-## 桌面分身与本地多用户
+### 桌面分身与本地多用户
 
 运行桌面由 MAS 托管或队列指定。子会话和本地多用户支持原版 SRA 本地命令行或 Python + main.py，支持游戏绑定、账号登录、切号、历战余响与失败重启。HTTP 服务和云游戏不能用于非主会话。
 
@@ -100,24 +120,65 @@ MAS 玩法存档位于 `data/<托管 ID>/<Default 或账号 ID>/ConfigFile/`。�
 
 SRA 按进程名查找游戏，同一台电脑不能跨桌面并行运行星穹铁道。启动前检测到游戏仍在运行，或任务交接时发现其他会话、多个游戏进程或绑定路径不符，插件会停止派发命令。执行期间请勿手动在其他桌面启动游戏。
 
-## 重试与报告
+### 重试与报告
 
 本地命令行在运行副本中关闭 SRA 内置重试。整套运行 SRA Server 时，若服务端已开启内置重试，插件通过设置接口临时关闭并在结束时恢复。服务端断连或进程异常中断后请核对该设置。
 
 账号结束后，LogFlow 将完成、跳过、重试与失败节点汇总为完成详情和统计通知。任务成败以 SRA 命令行或服务端返回的状态为准。日志分析不可用时保留任务摘要。
 
-## 从旧 HSR 托管升级
+### 从旧 HSR 托管升级
 
 支持拆分迁移的宿主按原任务分工生成 SRA 或三月七托管，并同步调整队列。迁移账号初始停用。请在账号页编辑 SRA 配置并确认登录和玩法后再启用。原件保存在宿主的 `config/legacy-hsr-plugin/`，旧登录凭据不会写入上游。
 
-## 失败回放
+### 失败回放
 
 安装并启用 OBS 回放工具后，可在托管设置中开启失败回放。新托管默认关闭。桌面分身不会录制主桌面。
 
-## 开发
+## 问题反馈
+
+遇到问题或有功能建议，请前往 [AUTO-MAS 主仓 Issues](https://github.com/AUTO-MAS-Project/AUTO-MAS/issues) 反馈。
+
+## 参与贡献
+
+先阅读[插件开发与调试](https://doc.auto-mas.top/developer/plugins/fundamentals/develop.html)。插件源码位于 [src](https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/tree/main/src)，SDK 和第三方依赖见 [pyproject.toml](https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/blob/main/pyproject.toml)。历次更新见[更新日志](https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/blob/main/CHANGELOG.md)。
+
+<details>
+<summary>开发、测试与发布说明</summary>
+
+### 开发
 
 账号页使用宿主动态表单，仅任务区域由插件绘制。在 frontend 目录依次运行 `npm ci`、`npm run typecheck`、`npm run build` 和 `npm test`，将产物与清单一起打包。托管页由宿主按字段声明自动生成。
 
-## 发布
+### 发布
 
 发布标签与包版本一致时，GitHub Actions 在 `pypi` 环境构建并发布 `auto-mas-sra-adapter`。
+
+</details>
+
+## 关于
+
+### 特别鸣谢
+
+- 感谢 StarRailAssistant 开发者维护桌面程序、命令行和服务端接口。
+
+### 贡献者
+
+感谢以下贡献者对本项目做出的贡献
+
+<a href="https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-sra/graphs/contributors">
+
+  <img src="https://contrib.rocks/image?repo=AUTO-MAS-Project/auto-mas-plugin-script-sra" />
+
+</a>
+
+### Star History
+
+[![仓库 Star 趋势](https://api.star-history.com/chart?repos=AUTO-MAS-Project/auto-mas-plugin-script-sra&type=date)](https://www.star-history.com/?repos=AUTO-MAS-Project/auto-mas-plugin-script-sra&type=date)
+
+### 官方社区
+
+欢迎加入 AUTO-MAS 项目组官方社群！
+
+- QQ 交流群：[957750551](https://qm.qq.com/q/bd9fISNoME)
+- QQ 开发者交流群：[1094208135](https://qm.qq.com/q/MJYbfjwScM)
+- Telegram：[@AUTO_MAS_top](https://t.me/AUTO_MAS_top)
