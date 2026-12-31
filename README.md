@@ -121,3 +121,7 @@ SRA 按进程名查找游戏，同一台电脑不能跨桌面并行运行星穹�
 ## 发布
 
 发布标签与包版本一致时，GitHub Actions 在 `pypi` 环境构建并发布 `auto-mas-sra-adapter`。
+
+## 更新日志维护
+
+日常改动按 [碎片规则](changelog.d/README.md) 提交，不直接改根日志。发版 PR 由维护者加 `release` 标签，提升版本后运行 `python scripts/changelog.py collect`，把新版本段和已收录碎片的删除一起提交。标签不会触发发布，现有发版方式不变。
